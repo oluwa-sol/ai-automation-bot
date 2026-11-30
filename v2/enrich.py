@@ -140,6 +140,9 @@ NOT_NAMES = {
     "lending", "business", "regional", "partners", "partner", "tax", "taxes", "services", "group",
     "ltd", "limited", "llp", "llc", "inc", "chartered", "advisors", "advisers", "solutions", "for",
     "finance", "financial", "bookkeeping", "consulting", "company", "firm", "office", "head",
+    # page phrases read as names: "Read More", "Self Assessment", "Australian Resident"
+    "read", "more", "self", "assessment", "australian", "resident", "learn", "view", "click", "here",
+    "personal", "corporate", "individual", "income", "client", "clients", "services", "service",
 }
 
 
@@ -158,4 +161,6 @@ def _is_generic(email: str) -> bool:
         "info", "contact", "hello", "office", "admin", "enquiries", "inquiries",
         "bookings", "booking", "reception", "team", "sales", "support", "frontdesk",
         "concierge", "appointments", "care", "spa", "clinic", "marketing", "rent", "rentals",
-        "lettings", "sales", "leasing", "property", "realestate", "homes", "listings", "jobs"}
+        "lettings", "sales", "leasing", "property", "realestate", "homes", "listings", "jobs",
+        "finance", "tax", "taxes", "accounts", "accounting", "accountants", "mail", "enquiry", "inquiry",
+        "help", "service", "services", "billing", "payroll", "bookkeeping", "partners", "practice"}
