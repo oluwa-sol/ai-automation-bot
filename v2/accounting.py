@@ -46,48 +46,51 @@ COMPANY_RE = re.compile(r"\b(ltd|limited|llp|plc)\b\.?", re.I)
 TEMPLATES = {
     "UK": {
         "subject": "self assessment documents at {name}",
-        "opener": ("{name} does self assessment returns, so January is usually when chasing "
-                   "clients for P60s and bank statements takes up the most time."),
-        "ask": "Would it help to have this running before the 31 January deadline?",
+        "opener": "How much of January at {name} goes on chasing self assessment clients for P60s and bank statements that never arrive on time?",
     },
     "US": {
         "subject": "tax season documents at {name}",
-        "opener": ("{name} prepares individual tax returns, so tax season is usually when chasing "
-                   "clients for W-2s, 1099s and receipts takes up the most time."),
-        "ask": "Would it help to have this running before the April 15 rush?",
+        "opener": "How much of tax season at {name} goes on chasing clients for W-2s, 1099s and receipts that never arrive on time?",
     },
     "AU": {
         "subject": "tax time documents at {name}",
-        "opener": ("{name} prepares individual tax returns, so tax time is usually when chasing "
-                   "clients for income statements, receipts and health insurance statements takes up the most time."),
-        "ask": "Would it help to have this running before tax time opens in July?",
+        "opener": "How much of tax time at {name} goes on chasing clients for income statements and receipts that never arrive on time?",
     },
 }
 
+# No link in the first email (links hurt deliverability). The demo link goes in the reply once they say yes.
+ASK = "Want me to send the 1-minute demo?"
+
 # Follow-ups are sent by hand as replies in the same thread (day 4 and day 9).
 FU1_LINE = {
-    "UK": "If January's document chasing at {name} is already sorted, no problem at all.",
-    "US": "If tax season document chasing at {name} is already sorted, no problem at all.",
-    "AU": "If document chasing at {name} is already sorted for next tax time, no problem at all.",
+    "UK": "Most practices lose the most January hours on the last few clients, the ones who need four or five reminders before they send anything.",
+    "US": "Most practices lose the most tax-season hours on the last few clients, the ones who need four or five reminders before they send anything.",
+    "AU": "Most practices lose the most tax-time hours on the last few clients, the ones who need four or five reminders before they send anything.",
 }
+
+
+def short_sig(ctry: str) -> str:
+    """Follow-ups need the opt-out too, and the postal address for US leads (CAN-SPAM)."""
+    address = os.environ.get("POSTAL_ADDRESS", "").strip() if ctry == "US" else ""
+    return "Damilola" + (f"\n{address}" if address else "") + "\n\n" + OPT_OUT
 
 
 def followups(greet: str, name: str, ctry: str) -> tuple[str, str]:
     fu1 = "\n\n".join([greet,
-        "Quick one in case this got buried. " + FU1_LINE[ctry].format(name=name)
-        + " If not, the demo above shows how it works in about a minute.",
-        "Damilola"])
+        "One more thought. " + FU1_LINE[ctry] + " That's the part this handles, and each reminder only asks for what that client still owes.",
+        "Happy to send the 1-minute demo if it's useful.",
+        short_sig(ctry)])
     fu2 = "\n\n".join([greet,
         "Last note from me on this. If chasing client documents ever becomes a headache before "
         f"the deadline, just reply to this email and I'll set up a version for {name} to try.",
-        "Damilola"])
+        short_sig(ctry)])
     return fu1, fu2
 
 
-MIDDLE = ("I built a small system that sends each client their own checklist, reminds them only "
-          "about what's still missing, and shows you who is done in one tracker. You approve every "
-          "message before it goes out.\n\n"
-          "Here's a 1-minute demo of it working\n" + DEMO_URL)
+MIDDLE = ("I build automations that do this kind of chasing. One I set up for a client's overdue invoices "
+          "cut late payments by 65% and saved over 60 hours a month. I've now built the same idea for tax "
+          "documents. Each client gets their own checklist, reminders only ask for what's still missing, "
+          "you see who is done in one tracker, and you approve every message before it goes out.")
 
 
 def country(location: str) -> str:
@@ -135,7 +138,7 @@ def build(lead: dict, location: str, greet: str) -> dict:
         return {"skip": why}
     name = re.sub(r"[\s,]+(ltd|limited|llp|plc|inc|llc|pllc|pty|pty ltd|p\.?c\.?)\.?$", "", short_name(lead["name"]), flags=re.I).strip()
     t = TEMPLATES[ctry]
-    body = "\n\n".join([greet, t["opener"].format(name=name), MIDDLE, t["ask"], signature(ctry)])
+    body = "\n\n".join([greet, t["opener"].format(name=name), MIDDLE, ASK, signature(ctry)])
     fu1, fu2 = followups(greet, name, ctry)
     return {"subject": t["subject"].format(name=name), "body": body, "email": email, "fu1": fu1, "fu2": fu2,
             "evidence": f"{ctry}: site mentions \"{m.group(0)}\"", "skip": ""}
