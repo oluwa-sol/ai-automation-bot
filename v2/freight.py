@@ -1,0 +1,260 @@
+"""Freight Autopilot leads: small and mid-size independent freight forwarders in the UK and UAE.
+
+Two ways in, one pipeline and one sheet tab ("Freight Leads"):
+    python -m v2.freight                         # Google Maps searches below
+    python -m v2.freight --limit 10
+    python -m v2.freight --import leads.csv      # any list: trade show exhibitors, BIFA, LinkedIn finds
+                                                 # columns: name, website, city, country (UK/UAE), source
+
+Each lead gets a channel:
+    UAE + a WhatsApp number  -> WHATSAPP (sent by hand from the WhatsApp Business app)
+    otherwise                -> EMAIL    (UK: company inbox rules for PECR)
+Sends nothing. Messages are filled in later.
+"""
+
+import argparse
+import csv
+import re
+from datetime import date
+
+import gspread
+
+from scraper import scrape_maps
+from v2 import config
+from v2.accounting import pick_email
+from v2.enrich import enrich
+from v2.draft import greeting
+from v2.queue import _retry, open_queue
+
+TAB = "Freight Leads"
+COLUMNS = ["Status", "Channel", "Business", "City", "Country", "Website", "Phone", "WhatsApp",
+           "Email", "Contact", "Reviews", "Source", "Why it fits", "Message", "Date Added",
+           "Sent", "FU1 Sent", "Notes", "Subject", "FU1 Text", "FU2 Text"]
+
+MIN_REVIEWS = 3          # small forwarders have few Google reviews
+LISTINGS_PER_SEARCH = 15
+MAX_PER_RUN = 35         # about 20 UK emails + 15 UAE WhatsApp a day
+
+SEARCHES = [
+    ("freight forwarder", "Felixstowe, UK"),
+    ("freight forwarder", "Dubai, UAE"),
+    ("freight forwarder", "Southampton, UK"),
+    ("freight forwarding company", "Jebel Ali, Dubai, UAE"),
+    ("freight forwarder", "Manchester, UK"),
+    ("freight forwarder", "Sharjah, UAE"),
+    ("freight forwarder", "Hounslow, UK"),          # Heathrow
+    ("freight forwarding company", "Al Qusais, Dubai, UAE"),
+    ("freight forwarder", "Birmingham, UK"),
+    ("freight forwarder", "Abu Dhabi, UAE"),
+    ("freight forwarder", "Liverpool, UK"),
+    ("cargo company", "Deira, Dubai, UAE"),
+    ("freight forwarder", "Coventry, UK"),
+    ("freight forwarder", "Leeds, UK"),
+    ("freight forwarder", "Glasgow, UK"),
+    ("freight forwarder", "Tilbury, UK"),
+]
+
+# Global and national networks: too big to need us, and the inbox goes to a central team.
+BIG_NAMES = re.compile(
+    r"\b(dhl|dsv|kuehne|nagel|maersk|schenker|ceva|expeditors|nippon express|bollor|agility|aramex|"
+    r"kerry logistics|geodis|hellmann|rhenus|panalpina|c\.?h\.? robinson|ups|fedex|tnt|yusen|nyk|"
+    r"sinotrans|toll group|gac|al futtaim|emirates skycargo|dp world|transworld|kintetsu|cmacgm|cma cgm|"
+    r"msc|hapag|evergreen|cosco|one line|flexport|db schenker|seko|crane worldwide|scan global|"
+    r"bertling|damco|apex logistics|savino del bene|dachser|fr8|cargolux)\b", re.I)
+BIG_SITE = re.compile(r"offices in (over |more than )?\d{2,} countries|\d{3,} offices|"
+                      r"(over|more than) \d{1,3},\d{3} (employees|staff|people)", re.I)
+
+UAE_MOBILE = re.compile(r"^(?:\+?971|0)\s*5\d")
+
+
+def country_of(location: str) -> str:
+    return "UAE" if re.search(r"\b(uae|dubai|sharjah|abu dhabi|ajman|jebel ali)\b", location, re.I) else "UK"
+
+
+def digits(phone: str) -> str:
+    return re.sub(r"\D", "", phone or "")
+
+
+def whatsapp_for(lead: dict, ctry: str) -> tuple[str, str]:
+    """Return (number, how we know). Only UAE leads are pitched on WhatsApp."""
+    if ctry != "UAE":
+        return "", ""
+    if lead.get("whatsapp"):
+        return lead["whatsapp"], "WhatsApp link on website"
+    ph = (lead.get("phone") or "").strip()
+    if UAE_MOBILE.search(ph.replace(" ", "")):
+        d = digits(ph)
+        d = "971" + d[1:] if d.startswith("05") else d
+        return d, "UAE mobile on Google listing (check it's on WhatsApp)"
+    return "", ""
+
+
+def open_tab():
+    ws = open_queue(config.SHEET_NAME, config.QUEUE_TAB).spreadsheet
+    try:
+        tab = ws.worksheet(TAB)
+    except gspread.WorksheetNotFound:
+        tab = ws.add_worksheet(TAB, rows=2000, cols=len(COLUMNS))
+    if _retry(tab.row_values, 1) != COLUMNS:
+        _retry(tab.update, values=[COLUMNS], range_name="A1")
+    return tab
+
+
+def clean_name(name: str) -> str:
+    """Maps names are often keyword-stuffed: "Alma Cargo Services | Best Logistics Company in Dubai"."""
+    return re.split(r"\s*[|]\s*|\s*-\s+(?=best|top|freight|cargo|shipping|logistics)", name.strip(), maxsplit=1, flags=re.I)[0].strip()
+
+
+def build(lead: dict, location: str, source: str, seen: set) -> dict | None:
+    lead["name"] = clean_name(lead["name"])
+    name = lead["name"]
+    if name.lower() in seen:
+        print(f"  [skip] already in sheet: {name}")
+        return None
+    m = BIG_NAMES.search(name)
+    if m:
+        print(f"  [skip] big network ({m.group(0)}): {name}")
+        return None
+    lead = enrich(lead)
+    if not lead.get("site_ok"):
+        print(f"  [skip] website did not load: {name}")
+        return None
+    big = BIG_SITE.search(lead.get("site_text", ""))
+    if big:
+        print(f"  [skip] large firm ('{big.group(0)}'): {name}")
+        return None
+
+    ctry = country_of(location)
+    wa, wa_note = whatsapp_for(lead, ctry)
+    email, why_no = pick_email(lead, ctry) if lead.get("site_emails") else ("", "no email on site")
+    channel = "WHATSAPP" if wa else ("EMAIL" if email else "")
+    if not channel:
+        print(f"  [skip] no WhatsApp or usable email ({why_no}): {name}")
+        return None
+
+    fits = []
+    if lead.get("reviews"):
+        fits.append(f"{lead['reviews']} Google reviews")
+    if lead.get("contact_name"):
+        fits.append(f"named contact {lead['contact_name']}")
+    if lead.get("has_form") and not lead.get("chat_tools"):
+        fits.append("quote form, no instant reply")
+    if lead.get("slow_reply_text"):
+        fits.append(f'site says "{lead["slow_reply_text"]}"')
+    seen.add(name.lower())
+    msg = messages({**lead, "site_emails": [email] if email else lead.get("site_emails", [])}, channel)
+    return {**msg,
+        "Status": "REVIEW", "Channel": channel, "Business": name, "City": location, "Country": ctry,
+        "Website": lead.get("website", ""), "Phone": lead.get("phone", ""), "WhatsApp": wa,
+        "Email": email, "Contact": f"{lead.get('contact_name','')} ({lead.get('contact_title','')})".strip(" ()"),
+        "Reviews": lead.get("reviews", ""), "Source": source, "Why it fits": "; ".join(fits),
+        "Date Added": str(date.today()), "Notes": wa_note,
+    }
+
+
+OPT_OUT = "If this isn't useful, just reply \"no thanks\" and I won't email again."
+
+
+def short_co(name: str) -> str:
+    return re.sub(r"[\s,]+(ltd|limited|llp|plc|llc|l\.l\.c|fze|fzco|fzc|fz-llc|dmcc)\.?$", "", name, flags=re.I).strip()
+
+
+NL2 = "\n\n"
+
+
+def messages(lead: dict, channel: str) -> dict:
+    """Fixed pitches (Dec 2026). Iterate on these once replies come in."""
+    co = short_co(lead["name"])
+    if channel == "WHATSAPP":
+        return {"Subject": "", "Message": NL2.join([
+            f"Hi, is this {co}?",
+            "I'm Damilola from Automates It. Quick question: when a customer sends a quote request on WhatsApp "
+            "late at night, or as a voice note, how quickly does someone reply?",
+            "I've built a system for freight forwarders that answers every quote request within minutes, on WhatsApp "
+            "(voice notes too), email and your website, in the customer's own language, and logs everything for your team.",
+            "Can I send you a 3-minute demo?"]),
+            "FU1 Text": ("Hi again, just checking if this reached the right person. Happy to share the short demo whenever "
+                         "suits, or if it's not relevant, no problem at all, I won't message again."),
+            "FU2 Text": ""}
+    hi = greeting(lead)
+    sig = "Damilola Akinbobola\nAutomates It | automatesit.co" + NL2 + OPT_OUT
+    short_sig = "Damilola" + NL2 + OPT_OUT
+    return {
+        "Subject": f"quote requests at {co}",
+        "Message": NL2.join([hi,
+            f"How many quote requests reach {co} after 5pm and sit there until the next morning?",
+            "In freight, the first reply usually wins the shipment. I've built a system for forwarders that answers every "
+            "quote request within minutes, whether it comes by email, your website form or WhatsApp, asks the customer only "
+            "for the details that are missing, and logs everything in one tracker for your team. Your people only price "
+            "and send the quote.",
+            "Want me to send the short demo?", sig]),
+        "FU1 Text": NL2.join([hi,
+            "One more thought. Quote requests that arrive as WhatsApp voice notes or in another language are often the "
+            "ones that wait longest. The system handles both: it understands voice notes and replies in the customer's own "
+            "language, then flags anything urgent to your team straight away.",
+            "Happy to send the 3-minute demo if it's useful.", short_sig]),
+        "FU2 Text": NL2.join([hi,
+            f"Last note from me. If slow replies to quote requests, or chasing overdue invoices, ever become a headache at "
+            f"{co}, just reply here and I'll show you how it would work on your own inbox.", short_sig]),
+    }
+
+
+def run_maps(limit: int):
+    tab = open_tab()
+    seen = {n.strip().lower() for n in _retry(tab.col_values, COLUMNS.index("Business") + 1)[1:] if n.strip()}
+    added = 0
+    for category, location in SEARCHES:
+        if added >= limit:
+            break
+        print(f"\n[*] {category} / {location}")
+        try:
+            listings = scrape_maps(category, location, LISTINGS_PER_SEARCH, min_reviews=MIN_REVIEWS)
+        except Exception as e:
+            print(f"  [!] scrape failed: {e}")
+            continue
+        for lead in listings:
+            if added >= limit:
+                break
+            try:
+                row = build(lead, location, "Google Maps", seen)
+            except Exception as e:
+                print(f"  [!] {lead['name']}: {type(e).__name__}: {e}")
+                continue
+            if row:
+                _retry(tab.append_rows, [[row.get(c, "") for c in COLUMNS]], value_input_option="RAW")
+                added += 1
+                print(f"  [+] {row['Channel']}: {row['Business']}")
+    print(f"\n[done] {added} freight leads added to '{TAB}'.")
+
+
+def run_import(path: str):
+    """Leads from any list (trade show exhibitors, BIFA, LinkedIn). Same filters and enrichment."""
+    tab = open_tab()
+    seen = {n.strip().lower() for n in _retry(tab.col_values, COLUMNS.index("Business") + 1)[1:] if n.strip()}
+    added = 0
+    with open(path, newline="", encoding="utf-8") as f:
+        for r in csv.DictReader(f):
+            site = (r.get("website") or "").strip()
+            if site and not site.startswith("http"):
+                site = "https://" + site
+            loc = f"{r.get('city','').strip()}, {r.get('country','UK').strip()}"
+            lead = {"name": r["name"].strip(), "website": site, "phone": r.get("phone", ""),
+                    "reviews": "", "location": loc}
+            try:
+                row = build(lead, loc, r.get("source", "import").strip() or "import", seen)
+            except Exception as e:
+                print(f"  [!] {lead['name']}: {type(e).__name__}: {e}")
+                continue
+            if row:
+                _retry(tab.append_rows, [[row.get(c, "") for c in COLUMNS]], value_input_option="RAW")
+                added += 1
+                print(f"  [+] {row['Channel']}: {row['Business']}")
+    print(f"\n[done] {added} imported leads added to '{TAB}'.")
+
+
+if __name__ == "__main__":
+    p = argparse.ArgumentParser()
+    p.add_argument("--limit", type=int, default=MAX_PER_RUN)
+    p.add_argument("--import", dest="imp", help="CSV with name, website, city, country, source")
+    a = p.parse_args()
+    run_import(a.imp) if a.imp else run_maps(a.limit)

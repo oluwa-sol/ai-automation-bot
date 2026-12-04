@@ -95,7 +95,8 @@ def extract_review_count(page) -> int:
     return 0
 
 
-def scrape_maps(category: str, location: str, max_results: int = 20) -> list[dict]:
+def scrape_maps(category: str, location: str, max_results: int = 20, min_reviews: int | None = None) -> list[dict]:
+    min_reviews = MIN_REVIEWS if min_reviews is None else min_reviews
     leads = []
     query = build_query(category, location)
     print(f"  [scraper] Query: {query}")
@@ -191,8 +192,8 @@ def scrape_maps(category: str, location: str, max_results: int = 20) -> list[dic
 
                 # Must have enough reviews to show they are active
                 review_count = extract_review_count(page)
-                if review_count < MIN_REVIEWS:
-                    print(f"  [skip {i+1}] only {review_count} reviews (min {MIN_REVIEWS})")
+                if review_count < min_reviews:
+                    print(f"  [skip {i+1}] only {review_count} reviews (min {min_reviews})")
                     continue
 
                 # Name

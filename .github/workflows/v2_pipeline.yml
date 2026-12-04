@@ -45,3 +45,9 @@ jobs:
           OPENAI_MODEL: gpt-5.4-mini
           POSTAL_ADDRESS: ${{ secrets.POSTAL_ADDRESS }}
         run: python -m v2.pipeline
+      - name: Find freight forwarder leads (UK email, UAE WhatsApp)
+        if: ${{ !inputs.redo_drafts_only }}
+        continue-on-error: true
+        env:
+          HEADLESS: "1"
+        run: python -m v2.freight

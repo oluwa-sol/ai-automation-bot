@@ -87,7 +87,7 @@ def enrich(lead: dict) -> dict:
     base = lead.get("website", "")
     out = {**lead, "booking_tools": [], "chat_tools": [], "portal_tools": [], "crm": [], "slow_reply_text": "", "site_text": "",
            "call_to_book": False, "contact_name": "", "contact_title": "",
-           "site_emails": [], "has_form": False, "site_ok": False}
+           "site_emails": [], "has_form": False, "site_ok": False, "whatsapp": ""}
     home = _get(base) if base else None
     if home is None:
         return out
@@ -113,6 +113,10 @@ def enrich(lead: dict) -> dict:
                 continue  # the firm's own name read as a person
             out["contact_name"], out["contact_title"] = m.group(1), m.group(2)
             break
+
+    # WhatsApp number from wa.me / api.whatsapp.com links (freight pitches go by WhatsApp in the UAE)
+    wa = re.search(r"(?:wa\.me/|api\.whatsapp\.com/send\?phone=|whatsapp://send\?phone=)\+?(\d{8,15})", html)
+    out["whatsapp"] = wa.group(1) if wa else ""
 
     emails = extract_emails_from_text(text)
     for s in soups:
