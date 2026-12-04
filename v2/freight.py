@@ -183,7 +183,7 @@ def messages(lead: dict, channel: str) -> dict:
         "Subject": f"quote requests at {co}",
         "Message": NL2.join([hi,
             f"How many quote requests reach {co} after 5pm and sit there until the next morning?",
-            "In freight, the first reply usually wins the shipment. I've built a system for forwarders that answers every "
+            "A request that waits until 9am has often already been answered by another forwarder. I've built a system for forwarders that answers every "
             "quote request within minutes, whether it comes by email, your website form or WhatsApp, asks the customer only "
             "for the details that are missing, and logs everything in one tracker for your team. Your people only price "
             "and send the quote.",
