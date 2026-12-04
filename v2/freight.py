@@ -187,7 +187,7 @@ def messages(lead: dict, channel: str) -> dict:
             "quote request within minutes, whether it comes by email, your website form or WhatsApp, asks the customer only "
             "for the details that are missing, and logs everything in one tracker for your team. Your people only price "
             "and send the quote.",
-            "Want me to send the short demo?", sig]),
+            "Would you like me to send a short demo?", sig]),
         "FU1 Text": NL2.join([hi,
             "One more thought. Quote requests that arrive as WhatsApp voice notes or in another language are often the "
             "ones that wait longest. The system handles both: it understands voice notes and replies in the customer's own "
