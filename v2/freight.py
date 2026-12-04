@@ -32,6 +32,7 @@ COLUMNS = ["Status", "Channel", "Business", "City", "Country", "Website", "Phone
            "Sent", "FU1 Sent", "Notes", "Subject", "FU1 Text", "FU2 Text"]
 
 MIN_REVIEWS = 3          # small forwarders have few Google reviews
+MAX_REVIEWS = 300        # more than this is a big operation (Al Fares, 1,168 reviews, already had a WhatsApp bot)
 LISTINGS_PER_SEARCH = 15
 MAX_PER_RUN = 35         # about 20 UK emails + 15 UAE WhatsApp a day
 
@@ -110,6 +111,13 @@ def build(lead: dict, location: str, source: str, seen: set) -> dict | None:
     name = lead["name"]
     if name.lower() in seen:
         print(f"  [skip] already in sheet: {name}")
+        return None
+    try:
+        n_reviews = int(lead.get("reviews") or 0)
+    except ValueError:
+        n_reviews = 0
+    if n_reviews > MAX_REVIEWS:
+        print(f"  [skip] {n_reviews} reviews, too big: {name}")
         return None
     m = BIG_NAMES.search(name)
     if m:
