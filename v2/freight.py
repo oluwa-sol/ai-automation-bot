@@ -127,6 +127,11 @@ def build(lead: dict, location: str, source: str, seen: set) -> dict | None:
     ctry = country_of(location)
     wa, wa_note = whatsapp_for(lead, ctry)
     email, why_no = pick_email(lead, ctry) if lead.get("site_emails") else ("", "no email on site")
+    # Prefer the company inbox (enquiries@, sales@, quotes@, info@) over a random staff address:
+    # sites that list the whole team would otherwise hand us e.g. the compliance manager.
+    inbox = next((e for e in lead.get("site_emails", []) if re.match(r"(enquir|sales|quote|info|contact|hello|ops|operations|export|import|freight|bookings?)", e.split("@")[0], re.I)), "")
+    if inbox:
+        email = inbox
     channel = "WHATSAPP" if wa else ("EMAIL" if email else "")
     if not channel:
         print(f"  [skip] no WhatsApp or usable email ({why_no}): {name}")
