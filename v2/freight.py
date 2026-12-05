@@ -185,7 +185,7 @@ def messages(lead: dict, channel: str) -> dict:
             "late at night, or as a voice note, how quickly does someone reply?",
             "I've built a system for freight forwarders that answers every quote request within minutes, on WhatsApp "
             "(voice notes too), email and your website, in the customer's own language, and logs everything for your team.",
-            "Can I send you a 3-minute demo?"]),
+            "Can I send you a 60-second demo?"]),
             "FU1 Text": ("Hi again, just checking if this reached the right person. Happy to share the short demo whenever "
                          "suits, or if it's not relevant, no problem at all, I won't message again."),
             "FU2 Text": ""}
@@ -205,7 +205,7 @@ def messages(lead: dict, channel: str) -> dict:
             "One more thought. Quote requests that arrive as WhatsApp voice notes or in another language are often the "
             "ones that wait longest. The system handles both: it understands voice notes and replies in the customer's own "
             "language, then flags anything urgent to your team straight away.",
-            "Happy to send the 3-minute demo if it's useful.", short_sig]),
+            "Happy to send the 60-second demo if it's useful.", short_sig]),
         "FU2 Text": NL2.join([hi,
             f"Last note from me. If slow replies to quote requests, or chasing overdue invoices, ever become a headache at "
             f"{co}, just reply here and I'll show you how it would work on your own inbox.", short_sig]),
