@@ -181,7 +181,7 @@ def messages(lead: dict, channel: str) -> dict:
     if channel == "WHATSAPP":
         return {"Subject": "", "Message": NL2.join([
             f"Hi, is this {co}?",
-            "I'm Damilola from Automates It. Quick question: when a customer sends a quote request on WhatsApp "
+            "I'm Damilola from Automates It. Quick question, when a customer sends a quote request on WhatsApp "
             "late at night, or as a voice note, how quickly does someone reply?",
             "I've built a system for freight forwarders that answers every quote request within minutes, on WhatsApp "
             "(voice notes too), email and your website, in the customer's own language, and logs everything for your team.",
