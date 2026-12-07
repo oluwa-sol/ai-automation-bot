@@ -170,7 +170,13 @@ OPT_OUT = "If this isn't useful, just reply \"no thanks\" and I won't email agai
 
 
 def short_co(name: str) -> str:
-    return re.sub(r"[\s,]+(ltd|limited|llp|plc|llc|l\.l\.c|fze|fzco|fzc|fz-llc|dmcc)\.?$", "", name, flags=re.I).strip()
+    """'ARAFA CARGO - ABUDHABI' -> 'Arafa Cargo', 'GSC Cargo AbuDhabi Br' -> 'GSC Cargo'."""
+    n = re.split(r"\s+[-|–]\s+|\s*\|\s*", name)[0]
+    n = re.sub(r"[\s,]+(abu ?dhabi|dubai|sharjah|ajman)?\s*(br|branch)\.?$", "", n, flags=re.I)
+    n = re.sub(r"[\s,]+(ltd|limited|llp|plc|llc|l\.l\.c|fze|fzco|fzc|fz-llc|dmcc)\.?$", "", n, flags=re.I).strip(" ,-")
+    if n.isupper():
+        n = " ".join(w.capitalize() if len(w) > 3 or w in ("AL", "EL") else w for w in n.split())
+    return n
 
 
 NL2 = "\n\n"
@@ -181,8 +187,7 @@ def messages(lead: dict, channel: str) -> dict:
     co = short_co(lead["name"])
     if channel == "WHATSAPP":
         return {"Subject": "", "Message": NL2.join([
-            f"Hi, is this {co}?",
-            "I'm Damilola from Automates It. Quick question, when a customer sends a quote request on WhatsApp "
+            f"Hi {co} team, I'm Damilola from Automates It. Quick question, when a customer sends a quote request on WhatsApp "
             "late at night, or as a voice note, how quickly does someone reply?",
             "I've built a system for freight forwarders that answers every quote request within minutes, on WhatsApp "
             "(voice notes too), email and your website, in the customer's own language, and logs everything for your team.",
