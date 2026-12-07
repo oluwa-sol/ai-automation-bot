@@ -26,7 +26,8 @@ from v2.enrich import enrich
 from v2.draft import greeting
 from v2.queue import _retry, open_queue
 
-TAB = "Freight Leads"
+TAB = "Freight Leads"          # UK (and any non-UAE) leads
+TAB_UAE = "Freight Leads UAE"  # UAE leads, split out 2026-12-07
 COLUMNS = ["Status", "Channel", "Business", "City", "Country", "Website", "Phone", "WhatsApp",
            "Email", "Contact", "Reviews", "Source", "Why it fits", "Message", "Date Added",
            "Sent", "FU1 Sent", "Notes", "Subject", "FU1 Text", "FU2 Text"]
@@ -90,12 +91,12 @@ def whatsapp_for(lead: dict, ctry: str) -> tuple[str, str]:
     return "", ""
 
 
-def open_tab():
+def open_tab(name: str = TAB):
     ws = open_queue(config.SHEET_NAME, config.QUEUE_TAB).spreadsheet
     try:
-        tab = ws.worksheet(TAB)
+        tab = ws.worksheet(name)
     except gspread.WorksheetNotFound:
-        tab = ws.add_worksheet(TAB, rows=2000, cols=len(COLUMNS))
+        tab = ws.add_worksheet(name, rows=2000, cols=len(COLUMNS))
     if _retry(tab.row_values, 1) != COLUMNS:
         _retry(tab.update, values=[COLUMNS], range_name="A1")
     return tab
@@ -212,9 +213,21 @@ def messages(lead: dict, channel: str) -> dict:
     }
 
 
+def open_tabs():
+    """Both tabs plus one 'seen' set across them, so a lead is never added twice."""
+    tabs = {"UK": open_tab(TAB), "UAE": open_tab(TAB_UAE)}
+    seen = set()
+    for t in tabs.values():
+        seen |= {n.strip().lower() for n in _retry(t.col_values, COLUMNS.index("Business") + 1)[1:] if n.strip()}
+    return tabs, seen
+
+
+def tab_for(row, tabs):
+    return tabs["UAE"] if str(row.get("Country", "")).strip().upper() in ("UAE", "UNITED ARAB EMIRATES") else tabs["UK"]
+
+
 def run_maps(limit: int):
-    tab = open_tab()
-    seen = {n.strip().lower() for n in _retry(tab.col_values, COLUMNS.index("Business") + 1)[1:] if n.strip()}
+    tabs, seen = open_tabs()
     added = 0
     for category, location in SEARCHES:
         if added >= limit:
@@ -234,16 +247,15 @@ def run_maps(limit: int):
                 print(f"  [!] {lead['name']}: {type(e).__name__}: {e}")
                 continue
             if row:
-                _retry(tab.append_rows, [[row.get(c, "") for c in COLUMNS]], value_input_option="RAW")
+                _retry(tab_for(row, tabs).append_rows, [[row.get(c, "") for c in COLUMNS]], value_input_option="RAW")
                 added += 1
                 print(f"  [+] {row['Channel']}: {row['Business']}")
-    print(f"\n[done] {added} freight leads added to '{TAB}'.")
+    print(f"\n[done] {added} freight leads added ('{TAB}' / '{TAB_UAE}').")
 
 
 def run_import(path: str):
     """Leads from any list (trade show exhibitors, BIFA, LinkedIn). Same filters and enrichment."""
-    tab = open_tab()
-    seen = {n.strip().lower() for n in _retry(tab.col_values, COLUMNS.index("Business") + 1)[1:] if n.strip()}
+    tabs, seen = open_tabs()
     added = 0
     with open(path, newline="", encoding="utf-8") as f:
         for r in csv.DictReader(f):
@@ -259,10 +271,10 @@ def run_import(path: str):
                 print(f"  [!] {lead['name']}: {type(e).__name__}: {e}")
                 continue
             if row:
-                _retry(tab.append_rows, [[row.get(c, "") for c in COLUMNS]], value_input_option="RAW")
+                _retry(tab_for(row, tabs).append_rows, [[row.get(c, "") for c in COLUMNS]], value_input_option="RAW")
                 added += 1
                 print(f"  [+] {row['Channel']}: {row['Business']}")
-    print(f"\n[done] {added} imported leads added to '{TAB}'.")
+    print(f"\n[done] {added} imported leads added ('{TAB}' / '{TAB_UAE}').")
 
 
 if __name__ == "__main__":
