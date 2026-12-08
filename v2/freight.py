@@ -62,7 +62,7 @@ BIG_NAMES = re.compile(
     r"kerry logistics|geodis|hellmann|rhenus|panalpina|c\.?h\.? robinson|ups|fedex|tnt|yusen|nyk|"
     r"sinotrans|toll group|gac|al futtaim|emirates skycargo|dp world|transworld|kintetsu|cmacgm|cma cgm|"
     r"msc|hapag|evergreen|cosco|one line|flexport|db schenker|seko|crane worldwide|scan global|"
-    r"bertling|damco|apex logistics|savino del bene|dachser|fr8|cargolux)\b", re.I)
+    r"bertling|damco|apex logistics|savino del bene|dachser|fr8|cargolux|consolidated shipping services|redington)\b|\bcorporate office\b", re.I)
 BIG_SITE = re.compile(r"offices in (over |more than )?\d{2,} countries|\d{3,} offices|"
                       r"(over|more than) \d{1,3},\d{3} (employees|staff|people)", re.I)
 
@@ -196,18 +196,18 @@ def messages(lead: dict, channel: str) -> dict:
             "FU1 Text": ("Hi again, just checking if this reached the right person. Happy to share the short demo whenever "
                          "suits, or if it's not relevant, no problem at all, I won't message again."),
             "FU2 Text": ""}
-    hi = greeting(lead)
-    sig = "Damilola Akinbobola\nAutomates It | automatesit.co" + NL2 + OPT_OUT
+    hi = freight_greeting(lead, co)
+    sig = "Best,\nDamilola" + NL2 + OPT_OUT
     short_sig = "Damilola" + NL2 + OPT_OUT
     return {
-        "Subject": f"quote requests at {co}",
+        "Subject": f"Quote requests at {co}",
         "Message": NL2.join([hi,
-            f"How many quote requests reach {co} after 5pm and sit there until the next morning?",
-            "A request that waits until 9am has often already been answered by another forwarder. I've built a system for forwarders that answers every "
-            "quote request within minutes, whether it comes by email, your website form or WhatsApp, asks the customer only "
-            "for the details that are missing, and logs everything in one tracker for your team. Your people only price "
-            "and send the quote.",
-            "Would you like me to send a short demo?", sig]),
+            f"How many quote requests reach {co} after 5pm, or arrive missing basic details, and end up slowing your team down?",
+            "I built a system for freight forwarders that replies to incoming requests within minutes across email, your "
+            "website form, and WhatsApp (including voice notes). It automatically asks the shipper for whatever is missing "
+            "(weight, CBM, origin/destination, Incoterms) and logs a clean, ready-to-price summary in one tracker. Your "
+            "team only prices and sends the quote.",
+            "Mind if I send over a 60-second video showing how it works?", sig]),
         "FU1 Text": NL2.join([hi,
             "One more thought. Quote requests that arrive as WhatsApp voice notes or in another language are often the "
             "ones that wait longest. The system handles both: it understands voice notes and replies in the customer's own "
@@ -217,6 +217,16 @@ def messages(lead: dict, channel: str) -> dict:
             f"Last note from me. If slow replies to quote requests, or chasing overdue invoices, ever become a headache at "
             f"{co}, just reply here and I'll show you how it would work on your own inbox.", short_sig]),
     }
+
+
+def freight_greeting(lead: dict, co: str) -> str:
+    """Only greet by name when a real contact on the site owns the inbox. Guessing from the
+    email's local part gave "Hi Tirupur," (a city) and "Hi Crating," (a department)."""
+    email = (lead.get("site_emails") or [""])[0].lower()
+    first = (lead.get("contact_name") or "").split(" ")[0]
+    if len(first) >= 3 and first.isalpha() and email.split("@")[0].startswith(first.lower()):
+        return f"Hi {first},"
+    return f"Hi {co} team,"
 
 
 def open_tabs():
