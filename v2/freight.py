@@ -187,11 +187,12 @@ def messages(lead: dict, channel: str) -> dict:
     co = short_co(lead["name"])
     if channel == "WHATSAPP":
         return {"Subject": "", "Message": NL2.join([
-            f"Hi {co} team, I'm Damilola from Automates It. Quick question, when a customer sends a quote request on WhatsApp "
-            "late at night, or as a voice note, how quickly does someone reply?",
-            "I've built a system for freight forwarders that answers every quote request within minutes, on WhatsApp "
-            "(voice notes too), email and your website, in the customer's own language, and logs everything for your team.",
-            "Can I send you a 60-second demo?"]),
+            f"Hi {co} team, quick question. When a shipper sends a quote request on WhatsApp late at night "
+            "(or as an incomplete voice note), how much back and forth does it take to get the details needed to price it?",
+            "I built a system for freight forwarders that replies within minutes on WhatsApp, email, and your site in the "
+            "customer's language, collects whatever is missing (weight, CBM, origin/destination, Incoterms), and logs a "
+            "ready-to-price summary for your team.",
+            "Can I drop a 60-second video here showing it in action?"]),
             "FU1 Text": ("Hi again, just checking if this reached the right person. Happy to share the short demo whenever "
                          "suits, or if it's not relevant, no problem at all, I won't message again."),
             "FU2 Text": ""}
