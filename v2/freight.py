@@ -35,26 +35,59 @@ COLUMNS = ["Status", "Channel", "Business", "City", "Country", "Website", "Phone
 MIN_REVIEWS = 3          # small forwarders have few Google reviews
 MAX_REVIEWS = 300        # more than this is a big operation (Al Fares, 1,168 reviews, already had a WhatsApp bot)
 LISTINGS_PER_SEARCH = 15
-MAX_PER_RUN = 35         # about 20 UK emails + 15 UAE WhatsApp a day
+MAX_PER_RUN = 30
+# UAE is the main channel since Dec 2026 (WhatsApp replies ~30%); UK gets a small daily share.
+COUNTRY_CAP = {"UAE": 25, "UK": 5}
 
-SEARCHES = [
-    ("freight forwarder", "Felixstowe, UK"),
+UAE_SEARCHES = [
     ("freight forwarder", "Dubai, UAE"),
-    ("freight forwarder", "Southampton, UK"),
     ("freight forwarding company", "Jebel Ali, Dubai, UAE"),
-    ("freight forwarder", "Manchester, UK"),
-    ("freight forwarder", "Sharjah, UAE"),
-    ("freight forwarder", "Hounslow, UK"),          # Heathrow
     ("freight forwarding company", "Al Qusais, Dubai, UAE"),
-    ("freight forwarder", "Birmingham, UK"),
-    ("freight forwarder", "Abu Dhabi, UAE"),
-    ("freight forwarder", "Liverpool, UK"),
     ("cargo company", "Deira, Dubai, UAE"),
+    ("freight forwarder", "Al Quoz, Dubai, UAE"),
+    ("freight forwarder", "Dubai Airport Freezone, UAE"),
+    ("logistics company", "Ras Al Khor, Dubai, UAE"),
+    ("shipping company", "Bur Dubai, UAE"),
+    ("freight forwarder", "Al Karama, Dubai, UAE"),
+    ("freight forwarder", "Umm Ramool, Dubai, UAE"),
+    ("cargo company", "Port Saeed, Dubai, UAE"),
+    ("freight forwarder", "Dubai Investment Park, UAE"),
+    ("logistics company", "Al Garhoud, Dubai, UAE"),
+    ("freight forwarding company", "Business Bay, Dubai, UAE"),
+    ("freight forwarder", "Sharjah, UAE"),
+    ("cargo company", "Al Nahda, Sharjah, UAE"),
+    ("freight forwarder", "Ajman, UAE"),
+    ("freight forwarder", "Abu Dhabi, UAE"),
+    ("freight forwarder", "Mussafah, Abu Dhabi, UAE"),
+    ("freight forwarder", "Ras Al Khaimah, UAE"),
+    ("freight forwarder", "Fujairah, UAE"),
+    ("freight forwarder", "Al Ain, UAE"),
+    ("cargo company", "Al Muhaisnah, Dubai, UAE"),
+    ("customs clearance company", "Dubai, UAE"),
+    ("sea freight company", "Dubai, UAE"),
+    ("air cargo company", "Dubai, UAE"),
+]
+UK_SEARCHES = [
+    ("freight forwarder", "Felixstowe, UK"),
+    ("freight forwarder", "Southampton, UK"),
+    ("freight forwarder", "Manchester, UK"),
+    ("freight forwarder", "Hounslow, UK"),          # Heathrow
+    ("freight forwarder", "Birmingham, UK"),
+    ("freight forwarder", "Liverpool, UK"),
     ("freight forwarder", "Coventry, UK"),
     ("freight forwarder", "Leeds, UK"),
     ("freight forwarder", "Glasgow, UK"),
     ("freight forwarder", "Tilbury, UK"),
 ]
+
+
+def _rotate(lst):
+    """Start at a different search each day, so the same areas don't eat the whole run."""
+    k = date.today().toordinal() % len(lst)
+    return lst[k:] + lst[:k]
+
+
+SEARCHES = _rotate(UAE_SEARCHES) + _rotate(UK_SEARCHES)
 
 # Global and national networks: too big to need us, and the inbox goes to a central team.
 BIG_NAMES = re.compile(
@@ -255,9 +288,13 @@ def tab_for(row, tabs):
 def run_maps(limit: int):
     tabs, seen = open_tabs()
     added = 0
+    per = {"UAE": 0, "UK": 0}
     for category, location in SEARCHES:
         if added >= limit:
             break
+        ctry = country_of(location)
+        if per[ctry] >= COUNTRY_CAP.get(ctry, limit):
+            continue
         print(f"\n[*] {category} / {location}")
         try:
             listings = scrape_maps(category, location, LISTINGS_PER_SEARCH, min_reviews=MIN_REVIEWS)
@@ -265,7 +302,7 @@ def run_maps(limit: int):
             print(f"  [!] scrape failed: {e}")
             continue
         for lead in listings:
-            if added >= limit:
+            if added >= limit or per[ctry] >= COUNTRY_CAP.get(ctry, limit):
                 break
             try:
                 row = build(lead, location, "Google Maps", seen)
@@ -275,8 +312,9 @@ def run_maps(limit: int):
             if row:
                 _retry(tab_for(row, tabs).append_rows, [[row.get(c, "") for c in COLUMNS]], value_input_option="RAW")
                 added += 1
+                per[ctry] += 1
                 print(f"  [+] {row['Channel']}: {row['Business']}")
-    print(f"\n[done] {added} freight leads added ('{TAB}' / '{TAB_UAE}').")
+    print(f"\n[done] {added} freight leads added (UAE {per['UAE']}, UK {per['UK']}).")
 
 
 def run_import(path: str):
