@@ -142,6 +142,14 @@ def build(lead: dict, location: str, source: str, seen: set) -> dict | None:
     if inbox:
         email = inbox
     channel = "WHATSAPP" if wa else ("EMAIL" if email else "")
+    status = "REVIEW"
+    if ctry == "UAE" and not wa:
+        # No WhatsApp: don't cold-email the site inbox (bounces hurt the domain). The user
+        # finds a direct decision-maker email on Apollo instead. Site email kept in Notes only.
+        channel, status = "EMAIL", "NEED EMAIL"
+        wa_note = (f"No WhatsApp. Find decision-maker email on Apollo. Site email (unverified): {email}"
+                   if email else "No WhatsApp. Find decision-maker email on Apollo.")
+        email = ""
     if not channel:
         print(f"  [skip] no WhatsApp or usable email ({why_no}): {name}")
         return None
@@ -158,7 +166,7 @@ def build(lead: dict, location: str, source: str, seen: set) -> dict | None:
     seen.add(name.lower())
     msg = messages({**lead, "site_emails": [email] if email else lead.get("site_emails", [])}, channel)
     return {**msg,
-        "Status": "REVIEW", "Channel": channel, "Business": name, "City": location, "Country": ctry,
+        "Status": status, "Channel": channel, "Business": name, "City": location, "Country": ctry,
         "Website": lead.get("website", ""), "Phone": lead.get("phone", ""), "WhatsApp": wa,
         "Email": email, "Contact": f"{lead.get('contact_name','')} ({lead.get('contact_title','')})".strip(" ()"),
         "Reviews": lead.get("reviews", ""), "Source": source, "Why it fits": "; ".join(fits),
