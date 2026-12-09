@@ -193,7 +193,10 @@ def messages(lead: dict, channel: str) -> dict:
             "customer's language, collects whatever is missing (weight, CBM, origin/destination, Incoterms), and logs a "
             "ready-to-price summary for your team.",
             "Can I drop a 60-second video here showing it in action?"]),
-            "FU1 Text": "Hi, just following up. Is there someone in operations or sales I could send a 60-second video to?",
+            # Touch 2 (day 4, no reply): go straight to the free trial, no "who should I send it to".
+            "FU1 Text": (f"Hi {co} team, one more idea. The easiest way to judge it is on your own enquiries. I can run it "
+                         "on your WhatsApp for 7 days, free. Your team just watches what it does, and you decide after. "
+                         "Want me to set it up?"),
             "FU2 Text": ""}
     hi = freight_greeting(lead, co)
     sig = "Best,\nDamilola" + NL2 + OPT_OUT
