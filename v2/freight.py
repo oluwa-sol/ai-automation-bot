@@ -196,9 +196,7 @@ def messages(lead: dict, channel: str) -> dict:
             # Touch 2 (day 4, no reply): go straight to the free trial, no "who should I send it to".
             "FU1 Text": (f"Hi {co} team, the easiest way to judge it is on your own enquiries. I can run it on your "
                          "WhatsApp/email/website for 7 days, free. Your team just watches what it does, and you decide "
-                         "after.
-
-Would you want me to set it up?"),
+                         "after.\n\nWould you want me to set it up?"),
             "FU2 Text": ""}
     hi = freight_greeting(lead, co)
     sig = "Best,\nDamilola" + NL2 + OPT_OUT
