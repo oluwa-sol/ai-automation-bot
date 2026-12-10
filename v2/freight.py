@@ -230,8 +230,8 @@ def messages(lead: dict, channel: str) -> dict:
         return {"Subject": "", "Message": NL2.join([
             f"Hi {co} team, quick question. When a shipper sends a quote request on WhatsApp late at night "
             "(or as an incomplete voice note), how much back and forth does it take to get the details needed to price it?",
-            "I built a system for freight forwarders that replies within minutes on WhatsApp, email, and your site in the "
-            "customer's language, collects whatever is missing (weight, CBM, origin/destination, Incoterms), and logs a "
+            "I built a system for forwarders that replies within minutes on WhatsApp, email, and your site in the "
+            "shipper's language. It collects missing details (weight, CBM, origin/destination, Incoterms) and logs a "
             "ready-to-price summary for your team.",
             "Can I drop a 60-second video here showing it in action?"]),
             # Touch 2 (day 4, no reply): go straight to the free trial, no "who should I send it to".
