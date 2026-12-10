@@ -251,14 +251,15 @@ def messages(lead: dict, channel: str) -> dict:
             "(weight, CBM, origin/destination, Incoterms) and logs a clean, ready-to-price summary in one tracker. Your "
             "team only prices and sends the quote.",
             "Mind if I send over a 60-second video showing how it works?", sig]),
+        # Touch 2: go straight to the free trial (restating touch 1 added nothing).
         "FU1 Text": NL2.join([hi,
-            "One more thought. Quote requests that arrive as WhatsApp voice notes or in another language are often the "
-            "ones that wait longest. The system handles both: it understands voice notes and replies in the customer's own "
-            "language, then flags anything urgent to your team straight away.",
-            "Happy to send the 60-second video if it's useful.", short_sig]),
+            "The easiest way to judge it is on your own enquiries. I can run it on your email, website form and "
+            "WhatsApp for 7 days, free. Your team just watches what it does, and you decide after.",
+            "Would you want me to set it up?", short_sig]),
+        # Touch 3: short close-the-loop, trial still open.
         "FU2 Text": NL2.join([hi,
-            "Last note from me. If it's easier, I can run it on your own incoming enquiries for 7 days, free, and you "
-            "decide after. Just reply \"yes\" and I'll set it up.", short_sig]),
+            f"Last note from me. If quote requests aren't a problem at {co} right now, no worries at all. If that "
+            "changes, just reply here and the free 7-day trial is yours.", short_sig]),
     }
 
 
