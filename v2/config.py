@@ -3,19 +3,23 @@
 import re
 # Two niches only, both backed by a real case study.
 SEARCHES = {
-    # Admin Autopilot / Document Chaser (Nov 2026). Countries interleaved so each
-    # morning's 15 drafts cover the UK, US and Australia. Fixed templates, see accounting.py.
+    # Document Chaser (Dec 2026): UK only, timed to the 31 January self-assessment deadline.
+    # Fixed templates, see accounting.py. US/AU paused until after the UK season.
     "accounting": [
         ("accountants", "Manchester, UK"),
-        ("cpa firm", "Austin, TX"),
-        ("accountants", "Brisbane, Australia"),
-        ("accountants", "Leeds, UK"),
-        ("tax preparation", "Phoenix, AZ"),
-        ("tax accountant", "Perth, Australia"),
         ("accountants", "Birmingham, UK"),
-        ("cpa firm", "Tampa, FL"),
-        ("accountants", "Adelaide, Australia"),
+        ("accountants", "Leeds, UK"),
         ("accountants", "Bristol, UK"),
+        ("accountants", "Glasgow, UK"),
+        ("accountants", "Liverpool, UK"),
+        ("accountants", "Sheffield, UK"),
+        ("accountants", "Nottingham, UK"),
+        ("accountants", "Leicester, UK"),
+        ("accountants", "Croydon, UK"),
+        ("accountants", "Reading, UK"),
+        ("tax accountant", "Bromley, UK"),
+        ("accountants", "Cardiff, UK"),
+        ("accountants", "Newcastle upon Tyne, UK"),
     ],
 }
 

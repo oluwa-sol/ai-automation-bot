@@ -125,6 +125,43 @@ def pick_email(lead: dict, ctry: str) -> tuple[str, str]:
     return "", "UK firm not shown as Ltd/LLP and only a personal email found"
 
 
+CASE_STUDY_URL = "automatesit.co/case-studies/document-chaser"
+FULL_SIG = "Best,\nDamilola Akinbobola\nAutomates It | automatesit.co"
+
+
+def uk_greeting(lead: dict, name: str, email: str) -> str:
+    """Name only when that person owns the inbox (same rule as freight). Guessing names
+    from the email's local part produced greetings like 'Hi Tirupur,' (a city)."""
+    first = (lead.get("contact_name") or "").split(" ")[0]
+    if len(first) >= 3 and first.isalpha() and email.split("@")[0].lower().startswith(first.lower()):
+        return f"Hi {first},"
+    return f"Hi {name} team,"
+
+
+def uk_sequence(lead: dict, name: str, email: str, evidence: str) -> dict:
+    """UK Document Chaser sequence (approved 11 Dec 2026): question + offer video,
+    then video link + free 7-day trial, then close the loop."""
+    hi = uk_greeting(lead, name, email)
+    end = FULL_SIG + "\n\n" + OPT_OUT
+    body = "\n\n".join([hi,
+        "How many of your self-assessment clients are you still chasing for paperwork before 31 January?",
+        "I built a system for accounting practices that sends each client a checklist and an upload link, files "
+        "what they send into the right folder, and reminds them automatically, listing only what's still missing. "
+        "After three reminders it flags the client for a call. You approve every message, and documents stay in "
+        "your own Google Drive.",
+        "Mind if I send over a 60-second video showing how it works?", end])
+    fu1 = "\n\n".join([hi,
+        f"Here's the short video I mentioned: {CASE_STUDY_URL}",
+        "The easiest way to judge it is on your own clients. I can set it up for 7 days, free, on a handful of "
+        "your self-assessment clients. You approve every message, and you decide after.",
+        "Would you want me to set it up?", end])
+    fu2 = "\n\n".join([hi,
+        f"Last note from me. If chasing paperwork isn't a problem at {name} this year, no worries at all. If that "
+        "changes before the deadline, just reply here and the free 7-day trial is yours.", end])
+    return {"subject": f"Self-assessment paperwork at {name}", "body": body, "email": email,
+            "fu1": fu1, "fu2": fu2, "evidence": f"UK: site mentions \"{evidence}\"", "skip": ""}
+
+
 def build(lead: dict, location: str, greet: str) -> dict:
     """Return {subject, body, email, evidence, skip}. skip is a reason string when we must not draft."""
     ctry = country(location)
@@ -137,6 +174,8 @@ def build(lead: dict, location: str, greet: str) -> dict:
     if not email:
         return {"skip": why}
     name = re.sub(r"[\s,]+(ltd|limited|llp|plc|inc|llc|pllc|pty|pty ltd|p\.?c\.?)\.?$", "", short_name(lead["name"]), flags=re.I).strip()
+    if ctry == "UK":
+        return uk_sequence(lead, name, email, m.group(0))
     t = TEMPLATES[ctry]
     body = "\n\n".join([greet, t["opener"].format(name=name), MIDDLE, ASK, signature(ctry)])
     fu1, fu2 = followups(greet, name, ctry)
