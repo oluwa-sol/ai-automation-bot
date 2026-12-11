@@ -37,7 +37,7 @@ MAX_REVIEWS = 200        # more than this is a big operation (Al Fares, 1,168 re
 LISTINGS_PER_SEARCH = 15
 MAX_PER_RUN = 30
 # UAE is the main channel since Dec 2026 (WhatsApp replies ~30%); UK gets a small daily share.
-COUNTRY_CAP = {"UAE": 25, "UK": 5}
+COUNTRY_CAP = {"UAE": 30, "UK": 0}  # UK freight paused 11 Dec 2026: all focus on UAE
 
 UAE_SEARCHES = [
     ("freight forwarder", "Dubai, UAE"),
@@ -87,7 +87,7 @@ def _rotate(lst):
     return lst[k:] + lst[:k]
 
 
-SEARCHES = _rotate(UAE_SEARCHES) + _rotate(UK_SEARCHES)
+SEARCHES = _rotate(UAE_SEARCHES)  # add + _rotate(UK_SEARCHES) to resume UK freight
 
 # Global and national networks: too big to need us, and the inbox goes to a central team.
 BIG_NAMES = re.compile(
