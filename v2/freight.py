@@ -33,7 +33,7 @@ COLUMNS = ["Status", "Channel", "Business", "City", "Country", "Website", "Phone
            "Sent", "FU1 Sent", "Notes", "Subject", "FU1 Text", "FU2 Text"]
 
 MIN_REVIEWS = 3          # small forwarders have few Google reviews
-MAX_REVIEWS = 300        # more than this is a big operation (Al Fares, 1,168 reviews, already had a WhatsApp bot)
+MAX_REVIEWS = 200        # more than this is a big operation (Al Fares, 1,168 reviews; Elite Shipping, 218, too big)
 LISTINGS_PER_SEARCH = 15
 MAX_PER_RUN = 30
 # UAE is the main channel since Dec 2026 (WhatsApp replies ~30%); UK gets a small daily share.
@@ -95,9 +95,13 @@ BIG_NAMES = re.compile(
     r"kerry logistics|geodis|hellmann|rhenus|panalpina|c\.?h\.? robinson|ups|fedex|tnt|yusen|nyk|"
     r"sinotrans|toll group|gac|al futtaim|emirates skycargo|dp world|transworld|kintetsu|cmacgm|cma cgm|"
     r"msc|hapag|evergreen|cosco|one line|flexport|db schenker|seko|crane worldwide|scan global|"
-    r"bertling|damco|apex logistics|savino del bene|dachser|fr8|cargolux|consolidated shipping services|redington)\b|\bcorporate office\b", re.I)
+    r"bertling|damco|apex logistics|savino del bene|dachser|fr8|cargolux|consolidated shipping services|redington|sharaf|compass logistics|cli middle east|"
+    r"lulu|kanoo|al naboodah|al futtaim|gulftainer)\b|\bcorporate office\b", re.I)
 BIG_SITE = re.compile(r"offices in (over |more than )?\d{2,} countries|\d{3,} offices|"
-                      r"(over|more than) \d{1,3},\d{3} (employees|staff|people)", re.I)
+                      r"(over|more than) \d{1,3},\d{3} (employees|staff|people)|"
+                      # 'a team of 250+ professionals', '120 employees', '15 branches across'
+                      r"\b([1-9]\d{2,}|[5-9]\d)\+? (employees|staff|professionals|team members)\b|"
+                      r"\b\d{2,} (branches|offices) (across|in|worldwide)", re.I)
 
 UAE_MOBILE = re.compile(r"^(?:\+?971|0)\s*5\d")
 
@@ -140,11 +144,45 @@ def clean_name(name: str) -> str:
     return re.split(r"\s*[|]\s*|\s*-\s+(?=best|top|freight|cargo|shipping|logistics)", name.strip(), maxsplit=1, flags=re.I)[0].strip()
 
 
+LEGAL_WORDS = {"llc", "l", "c", "fzco", "fze", "fzc", "fz", "dmcc", "ltd", "limited", "co", "company", "est",
+               "trading", "group", "branch", "br", "head", "office", "main", "warehouse", "the", "and", "uae",
+               "dubai", "sharjah", "ajman", "jafza", "deira", "abu", "dhabi", "jebel", "ali"}
+
+
+def name_key(name: str) -> str:
+    """'MAC World Logistic LLC' and 'Mac World Logistic' -> 'mac world logistic'.
+    Drops legal suffixes, branch/location words, brackets, Arabic text and anything after a comma or dash."""
+    n = re.sub(r"\(.*?\)", " ", name.lower())
+    n = re.split(r",|\s[-|–]\s|\|", n)[0].replace("&", " and ")
+    n = re.sub(r"[^a-z0-9 ]", " ", n)
+    words = [w for w in n.split() if w not in LEGAL_WORDS]
+    return " ".join(words)
+
+
+def phone_key(p: str) -> str:
+    d = re.sub(r"\D", "", str(p or ""))
+    return d[-9:] if len(d) >= 9 else ""
+
+
+def domain_key(url: str) -> str:
+    m = re.match(r"(?:https?://)?(?:www\.)?([^/?#]+)", str(url or "").strip().lower())
+    return m.group(1) if m and "." in m.group(1) else ""
+
+
+def lead_keys(name="", phone="", whatsapp="", website="") -> set:
+    """Every way we might recognise a company we've already contacted."""
+    keys = {"n:" + name_key(name)} if name_key(name) else set()
+    keys |= {"p:" + k for k in (phone_key(phone), phone_key(whatsapp)) if k}
+    if domain_key(website):
+        keys.add("d:" + domain_key(website))
+    return keys
+
+
 def build(lead: dict, location: str, source: str, seen: set) -> dict | None:
     lead["name"] = clean_name(lead["name"])
     name = lead["name"]
-    if name.lower() in seen:
-        print(f"  [skip] already in sheet: {name}")
+    if lead_keys(name, lead.get("phone", ""), "", lead.get("website", "")) & seen:
+        print(f"  [skip] already in sheet (same name, phone or website): {name}")
         return None
     try:
         n_reviews = int(lead.get("reviews") or 0)
@@ -186,6 +224,10 @@ def build(lead: dict, location: str, source: str, seen: set) -> dict | None:
     if not channel:
         print(f"  [skip] no WhatsApp or usable email ({why_no}): {name}")
         return None
+    keys = lead_keys(name, lead.get("phone", ""), wa, lead.get("website", ""))
+    if keys & seen:  # the WhatsApp number found on the site may match one we already messaged
+        print(f"  [skip] already in sheet (same WhatsApp number): {name}")
+        return None
 
     fits = []
     if lead.get("reviews"):
@@ -196,7 +238,7 @@ def build(lead: dict, location: str, source: str, seen: set) -> dict | None:
         fits.append("quote form, no instant reply")
     if lead.get("slow_reply_text"):
         fits.append(f'site says "{lead["slow_reply_text"]}"')
-    seen.add(name.lower())
+    seen |= keys
     msg = messages({**lead, "site_emails": [email] if email else lead.get("site_emails", [])}, channel)
     return {**msg,
         "Status": status, "Channel": channel, "Business": name, "City": location, "Country": ctry,
@@ -279,8 +321,11 @@ def open_tabs():
     """Both tabs plus one 'seen' set across them, so a lead is never added twice."""
     tabs = {"UK": open_tab(TAB), "UAE": open_tab(TAB_UAE)}
     seen = set()
+    col = {c: COLUMNS.index(c) for c in ("Business", "Website", "Phone", "WhatsApp")}
     for t in tabs.values():
-        seen |= {n.strip().lower() for n in _retry(t.col_values, COLUMNS.index("Business") + 1)[1:] if n.strip()}
+        for r in _retry(t.get_all_values)[1:]:
+            r = r + [""] * (len(COLUMNS) - len(r))
+            seen |= lead_keys(r[col["Business"]], r[col["Phone"]], r[col["WhatsApp"]], r[col["Website"]])
     return tabs, seen
 
 
