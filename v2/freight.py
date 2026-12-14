@@ -282,7 +282,7 @@ def messages(lead: dict, channel: str) -> dict:
                          "after.\n\nWould you want me to set it up?"),
             "FU2 Text": ""}
     hi = freight_greeting(lead, co)
-    sig = "Best,\nDamilola Akinbobola\nAutomates It | automatesit.co" + NL2 + OPT_OUT
+    sig = "Warm regards,\nDamilola Akinbobola\nFounder | automatesit.co" + NL2 + OPT_OUT
     short_sig = sig
     return {
         "Subject": f"Quote requests at {co}",

@@ -126,7 +126,7 @@ def pick_email(lead: dict, ctry: str) -> tuple[str, str]:
 
 
 CASE_STUDY_URL = "automatesit.co/case-studies/document-chaser"
-FULL_SIG = "Best,\nDamilola Akinbobola\nAutomates It | automatesit.co"
+FULL_SIG = "Warm regards,\nDamilola Akinbobola\nFounder | automatesit.co"
 
 
 def uk_greeting(lead: dict, name: str, email: str) -> str:
