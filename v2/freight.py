@@ -296,7 +296,7 @@ def messages(lead: dict, channel: str) -> dict:
         # Touch 2: go straight to the free trial (restating touch 1 added nothing).
         "FU1 Text": NL2.join([hi,
             "Here's the short video I mentioned, showing one quote request handled from start to finish: "
-            "automatesit.co/freight",
+            "https://youtu.be/h-hbSH7syAM",
             "The easiest way to judge it is on your own enquiries. I can run it on your email, website form and "
             "WhatsApp for 7 days, free. Your team just watches what it does, and you decide after.",
             "Would you want me to set it up?", short_sig]),
