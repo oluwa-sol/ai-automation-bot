@@ -67,6 +67,22 @@ UAE_SEARCHES = [
     ("sea freight company", "Dubai, UAE"),
     ("air cargo company", "Dubai, UAE"),
 ]
+# 21 Dec 2026: the 26 fixed searches were exhausted (Maps shows ~top 20 each, mostly
+# already in the sheet). Cross more business types with the main areas, plus new zones,
+# so each search surfaces a different top 20.
+UAE_EXTRA_TERMS = ["cargo services", "shipping and logistics", "sea freight", "air cargo",
+                   "customs clearance", "moving and cargo", "logistics company", "freight forwarder"]
+UAE_EXTRA_AREAS = [
+    "Deira, Dubai, UAE", "Port Saeed, Dubai, UAE", "Al Qusais, Dubai, UAE", "Al Quoz, Dubai, UAE",
+    "Jebel Ali, Dubai, UAE", "Jebel Ali Free Zone (JAFZA), Dubai, UAE", "Dubai South, UAE",
+    "International City, Dubai, UAE", "Al Karama, Dubai, UAE", "Ras Al Khor, Dubai, UAE",
+    "Sharjah, UAE", "Sharjah Airport Freezone (SAIF), UAE", "Hamriyah Free Zone, Sharjah, UAE",
+    "Umm Al Quwain, UAE", "Ajman, UAE", "Mussafah, Abu Dhabi, UAE",
+    "KIZAD Khalifa Port, Abu Dhabi, UAE", "Abu Dhabi, UAE",
+]
+_have = set(UAE_SEARCHES)
+UAE_SEARCHES += [(t, a) for a in UAE_EXTRA_AREAS for t in UAE_EXTRA_TERMS if (t, a) not in _have]
+FREIGHT_TIME_BUDGET = 45 * 60  # seconds; the GitHub job has 90 min shared with accounting
 UK_SEARCHES = [
     ("freight forwarder", "Felixstowe, UK"),
     ("freight forwarder", "Southampton, UK"),
@@ -83,7 +99,8 @@ UK_SEARCHES = [
 
 def _rotate(lst):
     """Start at a different search each day, so the same areas don't eat the whole run."""
-    k = date.today().toordinal() % len(lst)
+    # Jump ~55 searches a day (about one run's worth in the time budget) so days don't overlap.
+    k = (date.today().toordinal() * 55) % len(lst)
     return lst[k:] + lst[:k]
 
 
@@ -337,8 +354,14 @@ def run_maps(limit: int):
     tabs, seen = open_tabs()
     added = 0
     per = {"UAE": 0, "UK": 0}
+    import time
+    t0 = time.time()
+    found = {}
     for category, location in SEARCHES:
         if added >= limit:
+            break
+        if time.time() - t0 > FREIGHT_TIME_BUDGET:
+            print("\n[time] freight time budget used, stopping (rotation picks up here tomorrow)")
             break
         ctry = country_of(location)
         if per[ctry] >= COUNTRY_CAP.get(ctry, limit):
@@ -361,8 +384,12 @@ def run_maps(limit: int):
                 _retry(tab_for(row, tabs).append_rows, [[row.get(c, "") for c in COLUMNS]], value_input_option="RAW")
                 added += 1
                 per[ctry] += 1
+                found[(category, location)] = found.get((category, location), 0) + 1
                 print(f"  [+] {row['Channel']}: {row['Business']}")
+        print(f"  [=] {found.get((category, location), 0)} new from this search")
     print(f"\n[done] {added} freight leads added (UAE {per['UAE']}, UK {per['UK']}).")
+    for (c, l), n in sorted(found.items(), key=lambda x: -x[1]):
+        print(f"  {n:>2}  {c} / {l}")
 
 
 def run_import(path: str):
