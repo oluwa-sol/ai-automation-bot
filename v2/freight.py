@@ -71,7 +71,7 @@ UAE_SEARCHES = [
 # already in the sheet). Cross more business types with the main areas, plus new zones,
 # so each search surfaces a different top 20.
 UAE_EXTRA_TERMS = ["cargo services", "shipping and logistics", "sea freight", "air cargo",
-                   "customs clearance", "moving and cargo", "logistics company", "freight forwarder"]
+                   "customs clearance", "logistics company", "freight forwarder"]
 UAE_EXTRA_AREAS = [
     "Deira, Dubai, UAE", "Port Saeed, Dubai, UAE", "Al Qusais, Dubai, UAE", "Al Quoz, Dubai, UAE",
     "Jebel Ali, Dubai, UAE", "Jebel Ali Free Zone (JAFZA), Dubai, UAE", "Dubai South, UAE",
@@ -105,6 +105,9 @@ def _rotate(lst):
 
 
 SEARCHES = _rotate(UAE_SEARCHES)  # add + _rotate(UK_SEARCHES) to resume UK freight
+
+# House movers, relocation firms and unrelated shops that Maps returns for cargo searches (22 Dec 2026).
+NOT_FORWARDER = re.compile(r"\b(movers?|packers?|moving|relocations?|removals?|t.?shirts?|uniforms?|furniture)\b", re.I)
 
 # Global and national networks: too big to need us, and the inbox goes to a central team.
 BIG_NAMES = re.compile(
@@ -207,6 +210,10 @@ def build(lead: dict, location: str, source: str, seen: set) -> dict | None:
         n_reviews = 0
     if n_reviews > MAX_REVIEWS:
         print(f"  [skip] {n_reviews} reviews, too big: {name}")
+        return None
+    m = NOT_FORWARDER.search(name)
+    if m:
+        print(f"  [skip] not a freight forwarder ({m.group(0)}): {name}")
         return None
     m = BIG_NAMES.search(name)
     if m:
