@@ -134,13 +134,24 @@ def digits(phone: str) -> str:
     return re.sub(r"\D", "", phone or "")
 
 
+def site_matches_name(lead: dict) -> bool:
+    """Maps listings sometimes link to another company's website (22 Dec: Lak Derana Cargo
+    linked to syn-pros.com, so we pitched a building-material trader). Trust a website's
+    WhatsApp only if the domain shares a word with the business name."""
+    dom = re.sub(r"^https?://(www\.)?", "", (lead.get("website") or "").lower()).split("/")[0]
+    dom = re.sub(r"[^a-z]", "", dom.rsplit(".", 2)[0] if "." in dom else dom)
+    words = [w for w in re.findall(r"[a-z]{3,}", (lead.get("name") or "").lower())
+             if w not in {"llc", "the", "and", "cargo", "shipping", "services", "logistics", "freight", "transport", "general", "trading"}]
+    return bool(dom) and any(w[:5] in dom for w in words)
+
+
 def whatsapp_for(lead: dict, ctry: str) -> tuple[str, str]:
     """Return (number, how we know). Only UAE leads are pitched on WhatsApp."""
     if ctry != "UAE":
         return "", ""
-    if lead.get("whatsapp"):
-        return lead["whatsapp"], "WhatsApp link on website"
     ph = (lead.get("phone") or "").strip()
+    if lead.get("whatsapp") and (site_matches_name(lead) or not UAE_MOBILE.search(ph.replace(" ", ""))):
+        return lead["whatsapp"], "WhatsApp link on website"
     if UAE_MOBILE.search(ph.replace(" ", "")):
         d = digits(ph)
         d = "971" + d[1:] if d.startswith("05") else d
