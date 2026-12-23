@@ -107,7 +107,7 @@ def _rotate(lst):
 SEARCHES = _rotate(UAE_SEARCHES)  # add + _rotate(UK_SEARCHES) to resume UK freight
 
 # House movers, relocation firms and unrelated shops that Maps returns for cargo searches (22 Dec 2026).
-NOT_FORWARDER = re.compile(r"\b(movers?|packers?|moving|relocations?|removals?|t.?shirts?|uniforms?|furniture)\b", re.I)
+NOT_FORWARDER = re.compile(r"\b(movers?|packers?|moving|relocations?|removals?|t.?shirts?|uniforms?|furniture|documents? clearing|typing|chillers?|dubai trade)\b", re.I)
 
 # Global and national networks: too big to need us, and the inbox goes to a central team.
 BIG_NAMES = re.compile(
