@@ -311,10 +311,10 @@ def messages(lead: dict, channel: str) -> dict:
             "shipper's language. It collects missing details (weight, CBM, origin/destination, Incoterms) and logs a "
             "ready-to-price summary for your team.",
             "Can I drop a 60-second video here showing it in action?"]),
-            # Touch 2 (day 4, no reply): go straight to the free trial, no "who should I send it to".
-            "FU1 Text": (f"Hi {co} team, the easiest way to judge it is on your own enquiries. I can run it on your "
-                         "WhatsApp/email/website for 7 days, free. Your team just watches what it does, and you decide "
-                         "after.\n\nWould you want me to set it up?"),
+            # Touch 2 (day 4, no reply): attach the video by hand, then ask one easy question.
+            "FU1 Text": (f"Hi {co} team, here's the short video I mentioned. A late-night request comes in with details "
+                         "missing, and by morning it's ready to price.\n\n"
+                         "Where do most of your quote requests come in, WhatsApp or email?"),
             "FU2 Text": ""}
     hi = freight_greeting(lead, co)
     sig = "Warm regards,\nDamilola Akinbobola\nFounder | automatesit.co" + NL2 + OPT_OUT
@@ -328,17 +328,16 @@ def messages(lead: dict, channel: str) -> dict:
             "(weight, CBM, origin/destination, Incoterms) and logs a clean, ready-to-price summary in one tracker. Your "
             "team only prices and sends the quote.",
             "Mind if I send over a 60-second video showing how it works?", sig]),
-        # Touch 2: go straight to the free trial (restating touch 1 added nothing).
+        # Touch 2: the video plus one easy question.
         "FU1 Text": NL2.join([hi,
-            "Here's the short video I mentioned, showing one quote request handled from start to finish: "
+            "Here's the short video I mentioned, showing late-night quote requests handled from start to finish: "
             "https://youtu.be/GYEFRgZbcBU",
-            "The easiest way to judge it is on your own enquiries. I can run it on your email, website form and "
-            "WhatsApp for 7 days, free. Your team just watches what it does, and you decide after.",
-            "Would you want me to set it up?", short_sig]),
-        # Touch 3: short close-the-loop, trial still open.
+            "Your team gets every request with the details already collected, and you still set every price yourself.",
+            "Where do most of your quote requests come in now, email, WhatsApp or your website?", short_sig]),
+        # Touch 3: short close-the-loop.
         "FU2 Text": NL2.join([hi,
             f"Last note from me. If quote requests aren't a problem at {co} right now, no worries at all. If that "
-            "changes, just reply here and the free 7-day trial is yours.", short_sig]),
+            "changes, just reply here and I'll show you how it would work for your team.", short_sig]),
     }
 
 
