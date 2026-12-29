@@ -331,7 +331,7 @@ def messages(lead: dict, channel: str) -> dict:
         # Touch 2: the video plus one easy question.
         "FU1 Text": NL2.join([hi,
             "Here's the short video I mentioned, showing late-night quote requests handled from start to finish: "
-            "https://youtu.be/GYEFRgZbcBU",
+            "https://youtu.be/52bu3joWkB4",
             "Your team gets every request with the details already collected, and you still set every price yourself.",
             "Where do most of your quote requests come in now, email, WhatsApp or your website?", short_sig]),
         # Touch 3: short close-the-loop.
